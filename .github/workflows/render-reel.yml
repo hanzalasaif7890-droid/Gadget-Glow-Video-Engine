@@ -48,12 +48,17 @@ jobs:
           IMAGE_URL: ${{ inputs.image_url || 'https://www.boat-lifestyle.com/cdn/shop/products/c2386af9-4349-432f-8ba5-2b6aa06025c8_600x.png?v=1744005712' }}
           VOICE_URL: ${{ inputs.voice_url || '' }}
         run: python render_reel.py
+      - name: Verify MP4 output
+        run: |
+          test -s output/gadget-glow-reel.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 output/gadget-glow-reel.mp4
       - name: Upload MP4 artifact
         uses: actions/upload-artifact@v4
         with:
           name: gadget-glow-reel
           path: output/gadget-glow-reel.mp4
           retention-days: 3
+          if-no-files-found: error
 
   smoke-test:
     if: github.event_name == 'push'
