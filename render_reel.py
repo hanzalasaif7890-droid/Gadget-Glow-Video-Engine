@@ -55,27 +55,49 @@ run(["ffmpeg","-y","-loop","1","-i",str(TMP/"product_reveal.jpg"),"-t","2.5","-v
      "-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(TMP/"product.mp4")])
 clips.append(TMP/"product.mp4")
 
-# Branded end card with product code, product remains visible.
-end=Image.new("RGB",(W,H),(7,13,29)); ed=ImageDraw.Draw(end)
+# Premium cinematic outro: no hard white square or oversized button.
+from PIL import ImageFont, ImageDraw, ImageFilter
 font="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-from PIL import ImageFont
-ed.text((70,180),"GADGET GLOW",font=ImageFont.truetype(font,54),fill=(255,255,255))
-ed.text((70,330),"FIND YOUR",font=ImageFont.truetype(font,50),fill=(112,180,255))
-ed.text((70,400),"NEXT GADGET",font=ImageFont.truetype(font,76),fill="white")
-end_product=product.copy(); end_product.thumbnail((680,640))
-end.paste(end_product,((W-end_product.width)//2,650))
+regular="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+end=Image.new("RGB",(W,H),(5,10,24))
+# Soft blue radial glow behind the product.
+glow=Image.new("RGB",(W,H),(5,10,24))
+gd=ImageDraw.Draw(glow)
+gd.ellipse((110,390,970,1250),fill=(14,58,119))
+glow=glow.filter(ImageFilter.GaussianBlur(115))
+end=Image.blend(end,glow,.72)
 ed=ImageDraw.Draw(end)
-ed.rounded_rectangle((65,1390,1015,1665),radius=42,fill=(18,105,225))
-ed.text((110,1450),"LINK IN BIO",font=ImageFont.truetype(font,76),fill="white")
-ed.text((112,1560),"Search: "+CODE,font=ImageFont.truetype(font,50),fill="white")
-end.save(TMP/"end.jpg",quality=94)
-run(["ffmpeg","-y","-loop","1","-i",str(TMP/"end.jpg"),"-t","2","-vf",
-     "scale=1188:2112,zoompan=z='min(zoom+0.0005,1.035)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30,format=yuv420p",
+f_brand=ImageFont.truetype(font,40)
+f_kicker=ImageFont.truetype(font,35)
+f_title=ImageFont.truetype(font,66)
+f_cta=ImageFont.truetype(font,43)
+f_code=ImageFont.truetype(font,34)
+ed.rounded_rectangle((65,100,395,166),radius=30,fill=(19,105,220))
+ed.text((92,113),"GADGET GLOW",font=f_brand,fill="white")
+ed.text((68,280),"YOUR NEXT",font=f_kicker,fill=(117,183,255))
+ed.text((68,335),"FAVOURITE GADGET",font=f_title,fill="white")
+# Premium product display card with subtle shadow; product itself stays undistorted.
+end_product=product.copy()
+end_product.thumbnail((650,690))
+card=Image.new("RGB",(790,800),(248,250,253))
+card.paste(end_product,((790-end_product.width)//2,(800-end_product.height)//2))
+mask=Image.new("L",(790,800),0)
+ImageDraw.Draw(mask).rounded_rectangle((0,0,789,799),radius=38,fill=255)
+shadow=Image.new("RGBA",(850,860),(0,0,0,0))
+ImageDraw.Draw(shadow).rounded_rectangle((25,25,815,825),radius=42,fill=(0,0,0,115))
+shadow=shadow.filter(ImageFilter.GaussianBlur(22))
+end.paste(shadow,(115,535),shadow)
+end.paste(card,(145,550),mask)
+ed=ImageDraw.Draw(end)
+ed.text((68,1450),"DISCOVER IT ON",font=ImageFont.truetype(regular,29),fill=(177,199,228))
+ed.text((68,1500),"GADGET GLOW",font=ImageFont.truetype(font,43),fill="white")
+ed.rounded_rectangle((65,1610,1015,1765),radius=30,fill=(18,105,225))
+ed.text((105,1630),"LINK IN BIO",font=f_cta,fill="white")
+ed.text((108,1690),"Search: "+CODE,font=f_code,fill="white")
+end.save(TMP/"end.jpg",quality=95)
+run(["ffmpeg","-y","-loop","1","-i",str(TMP/"end.jpg"),"-t","2.5","-vf",
+     "scale=1188:2112,zoompan=z='min(zoom+0.00045,1.025)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30,fade=t=in:st=0:d=0.25,format=yuv420p",
      "-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(TMP/"end.mp4")])
 clips.append(TMP/"end.mp4")
 
-with open(TMP/"list.txt","w") as f:
-    for p in clips: f.write(f"file '{p.resolve()}'\n")
-run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(TMP/"list.txt"),"-c","copy",
-     "-movflags","+faststart",str(OUT/"gadget-glow-reel.mp4")])
-print("Created 12-second lifestyle product ad with Pexels stock footage and branded product reveal.")
+
