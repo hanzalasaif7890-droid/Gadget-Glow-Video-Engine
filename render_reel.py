@@ -112,4 +112,41 @@ run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(TMP/"list.txt"),
 final=OUT/"gadget-glow-reel.mp4"
 if not final.exists() or final.stat().st_size < 100000:
     raise RuntimeError("MP4 output missing or unexpectedly small; refusing to report success.")
+
+# Create an original royalty-safe electronic music bed (no external copyrighted track).
+import math, wave, array
+sr=44100
+duration=12.0
+samples=array.array("h")
+chords=[(220.00,277.18,329.63),(196.00,246.94,293.66),(174.61,220.00,261.63),(196.00,246.94,293.66)]
+for n in range(int(sr*duration)):
+    t=n/sr
+    chord=chords[min(3,int(t//3))]
+    pad=sum(math.sin(2*math.pi*f*t) for f in chord)/3
+    bass=math.sin(2*math.pi*55*t)
+    beat_phase=t%0.6
+    kick=(math.sin(2*math.pi*(65+45*math.exp(-beat_phase*18))*t)
+          *math.exp(-beat_phase*13)) if beat_phase<0.22 else 0.0
+    hat_phase=t%0.3
+    hat=((1.0 if math.sin(2*math.pi*7300*t)>0 else -1.0)
+         *math.exp(-hat_phase*45)) if hat_phase<0.08 else 0.0
+    fade=min(1.0,t/0.7,(duration-t)/0.8)
+    value=(0.13*pad+0.09*bass+0.20*kick+0.025*hat)*max(0,fade)
+    samples.append(max(-32767,min(32767,int(value*32767))))
+music=TMP/"original_music.wav"
+with wave.open(str(music),"wb") as wf:
+    wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr)
+    wf.writeframes(samples.tobytes())
+# Mux soundtrack into the Reel; video remains unchanged.
+run(["ffmpeg","-y","-i",str(final),"-i",str(music),"-map","0:v:0","-map","1:a:0",
+     "-c:v","copy","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",
+     str(OUT/"with_audio.mp4")])
+(OUT/"with_audio.mp4").replace(final)
+# Verify that the delivered MP4 actually contains an audio stream.
+probe=subprocess.run(["ffprobe","-v","error","-select_streams","a:0","-show_entries",
+    "stream=codec_name","-of","default=noprint_wrappers=1",str(final)],
+    capture_output=True,text=True)
+if probe.returncode or not probe.stdout.strip():
+    raise RuntimeError("Audio stream missing from final MP4.")
+
 print(f"Created {final} ({final.stat().st_size} bytes)")
