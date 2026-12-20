@@ -101,3 +101,12 @@ run(["ffmpeg","-y","-loop","1","-i",str(TMP/"end.jpg"),"-t","2.5","-vf",
 clips.append(TMP/"end.mp4")
 
 
+with open(TMP/"list.txt","w") as f:
+    for clip in clips:
+        f.write(f"file '{clip.resolve()}'\\n")
+run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(TMP/"list.txt"),
+     "-c","copy","-movflags","+faststart",str(OUT/"gadget-glow-reel.mp4")])
+final=OUT/"gadget-glow-reel.mp4"
+if not final.exists() or final.stat().st_size < 100000:
+    raise RuntimeError("MP4 output missing or unexpectedly small; refusing to report success.")
+print(f"Created {final} ({final.stat().st_size} bytes)")
