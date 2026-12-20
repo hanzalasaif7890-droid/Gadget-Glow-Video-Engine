@@ -148,8 +148,23 @@ narration=(
     + TITLE + ". Ab dekho Gadget Glow par. Link bio mein hai. Search karo " + CODE + "."
 )
 voice=TMP/"hindi_voice.mp3"
-run(["python","-m","edge_tts","--voice","hi-IN-MadhurNeural","--rate","+4%",
-     "--text",narration,"--write-media",str(voice)])
+# Edge TTS may occasionally close websocket sessions on hosted runners; retry with backoff.
+import time
+last_error=None
+for attempt in range(4):
+    try:
+        run(["python","-m","edge_tts","--voice","hi-IN-MadhurNeural","--rate","+4%",
+             "--text",narration,"--write-media",str(voice)])
+        if voice.exists() and voice.stat().st_size > 5000:
+            last_error=None
+            break
+        raise RuntimeError("Hindi voice file missing or too small after TTS.")
+    except Exception as exc:
+        last_error=exc
+        if attempt < 3:
+            time.sleep(5*(attempt+1))
+if last_error is not None:
+    raise RuntimeError("Hindi voice generation failed after 4 attempts: " + str(last_error))
 run(["ffmpeg","-y","-i",str(final),"-i",str(music),"-i",str(voice),
      "-filter_complex","[1:a]volume=0.18[m];[2:a]volume=1.0[v];[v][m]amix=inputs=2:duration=longest:dropout_transition=2,alimiter=limit=0.95[a]",
      "-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac","-b:a","160k",
