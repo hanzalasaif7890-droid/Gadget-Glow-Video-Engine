@@ -1,101 +1,81 @@
-import os, math, subprocess, requests
-from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
+import os, subprocess, requests
+from PIL import Image
+from pathlib import Path
 
-W,H,FPS,SECONDS = 540,960,30,12
+W,H,FPS=1080,1920,30
 TITLE=os.getenv("PRODUCT_TITLE","Featured Gadget").strip()
 CODE=os.getenv("PRODUCT_CODE","GG000000").strip()
-OFFER=os.getenv("OFFER_TEXT","").strip()
 IMAGE_URL=os.environ["IMAGE_URL"]
-VOICE_URL=os.getenv("VOICE_URL","").strip()
-os.makedirs("output",exist_ok=True)
-BOLD="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-REG="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-def ft(n,b=True): return ImageFont.truetype(BOLD if b else REG,n)
-def ease(t): return 1-(1-max(0,min(1,t)))**3
-def draw_center(d,xy,text,f,fill):
-    box=d.textbbox((0,0),text,font=f); d.text((xy[0]-(box[2]-box[0])/2,xy[1]),text,font=f,fill=fill)
-def bg(t):
-    im=Image.new("RGB",(W,H)); p=im.load()
-    for y in range(H):
-        q=y/(H-1); c=(int(5+7*q),int(12+20*q),int(29+39*q))
-        for x in range(W): p[x,y]=c
-    d=ImageDraw.Draw(im)
-    # Animated orbit accents
-    cx,cy=500,130
-    r=100+int(10*math.sin(t*2))
-    d.ellipse((cx-r,cy-r,cx+r,cy+r),fill=(11,61,122))
-    x=-90+int((t*55)%760)
-    d.ellipse((x,820,x+210,1030),fill=(8,43,91))
-    return im
-def rounded_product(frame, product, box, scale=1.0):
-    x,y,w,h=box
-    w2=max(1,int(w*scale)); h2=max(1,int(h*scale))
-    thumb=ImageOps.contain(product,(w2-26,h2-26),method=Image.Resampling.LANCZOS)
-    card=Image.new("RGB",(w2,h2),(255,255,255))
-    card.paste(thumb,((w2-thumb.width)//2,(h2-thumb.height)//2))
-    mask=Image.new("L",(w2,h2),0); ImageDraw.Draw(mask).rounded_rectangle((0,0,w2-1,h2-1),radius=25,fill=255)
-    frame.paste(card,(x+(w-w2)//2,y+(h-h2)//2),mask)
-def frame_at(t,product):
-    scene=min(2,int(t//4)); local=t-scene*4
-    im=bg(t); d=ImageDraw.Draw(im)
-    # Brand pill slides in
-    bx=-190+int(220*ease(local/.45))
-    d.rounded_rectangle((bx,35,bx+180,82),radius=22,fill=(19,105,220))
-    d.text((bx+17,47),"GADGET GLOW",font=ft(19),fill="white")
-    if scene==0:
-        y=150-int(45*ease(local/.55))
-        d.text((32,y),"MEET YOUR",font=ft(29),fill=(119,184,255))
-        for i,line in enumerate([TITLE[:25],TITLE[25:50]]):
-            if line.strip(): d.text((30,y+55+i*43),line,font=ft(37),fill="white")
-        d.text((32,340),"A closer look at your next gadget.",font=ft(18,False),fill=(205,220,242))
-        scale=0.88+0.12*ease(local/.8)+.025*math.sin(local*3)
-        rounded_product(im,product,(55,420,430,390),scale)
-        d=ImageDraw.Draw(im)
-        d.text((32,850),"DISCOVER MORE  →",font=ft(22),fill=(119,184,255))
-    elif scene==1:
-        draw_center(d,(270,155),"UP CLOSE",ft(38),(119,184,255))
-        draw_center(d,(270,215),"MADE FOR EVERYDAY",ft(26),"white")
-        scale=.9+.1*ease(local/.7)+.025*math.sin(local*3)
-        rounded_product(im,product,(35,300,470,455),scale)
-        d=ImageDraw.Draw(im)
-        if OFFER:
-            d.rounded_rectangle((35,795,505,865),radius=18,fill=(255,191,64))
-            draw_center(d,(270,813),OFFER[:38],ft(20),(18,24,35))
-        else:
-            draw_center(d,(270,810),TITLE[:35],ft(22),"white")
-    else:
-        # End card keeps the product visible, with animated CTA entrance.
-        d.text((32,155),"FIND YOUR",font=ft(30),fill=(119,184,255))
-        d.text((32,200),"NEXT GADGET",font=ft(43),fill="white")
-        rounded_product(im,product,(130,300,280,250),.92+.04*math.sin(local*3))
-        d=ImageDraw.Draw(im)
-        pop=ease(local/.55); y=610+int(55*(1-pop))
-        d.rounded_rectangle((35,y,505,y+165),radius=24,fill=(18,105,225))
-        d.text((62,y+27),"LINK IN BIO",font=ft(37),fill="white")
-        d.text((63,y+91),"Search: "+CODE,font=ft(25),fill="white")
-        draw_center(d,(270,835),"GADGET GLOW",ft(29),"white")
-    # Small animated accent streaks
-    d=ImageDraw.Draw(im)
-    sx=int((t*145)%650)-80
-    d.line((sx,105,sx+45,105),fill=(65,155,255),width=4)
-    return im
+OUT=Path("output"); OUT.mkdir(exist_ok=True)
+TMP=Path("tmp"); TMP.mkdir(exist_ok=True)
 
-resp=requests.get(IMAGE_URL,timeout=30); resp.raise_for_status()
-open("product_image","wb").write(resp.content)
-product=Image.open("product_image").convert("RGB")
-cmd=["ffmpeg","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-",
-     "-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-movflags","+faststart",
-     "output/gadget-glow-reel.mp4"]
-proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
-try:
-    for n in range(FPS*SECONDS):
-        proc.stdin.write(frame_at(n/FPS,product).tobytes())
-finally:
-    proc.stdin.close()
-if proc.wait()!=0: raise RuntimeError("FFmpeg video render failed")
-if VOICE_URL:
-    a=requests.get(VOICE_URL,timeout=30); a.raise_for_status(); open("voice_audio","wb").write(a.content)
-    subprocess.run(["ffmpeg","-y","-i","output/gadget-glow-reel.mp4","-i","voice_audio",
-        "-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-shortest","output/final.mp4"],check=True)
-    os.replace("output/final.mp4","output/gadget-glow-reel.mp4")
-print("Created 12-second animated Gadget Glow ad with moving product, kinetic text and CTA.")
+def run(cmd):
+    subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+
+def download(url,path):
+    r=requests.get(url,headers={"User-Agent":"Mozilla/5.0"},timeout=90,allow_redirects=True)
+    r.raise_for_status()
+    if len(r.content)<50000: raise RuntimeError("Stock footage download was unexpectedly small.")
+    path.write_bytes(r.content)
+
+# Pexels free stock footage: lifestyle context only, not represented as boAt product footage.
+pexels_ids=[8513140,6686347,7884038]
+clips=[]
+for idx,vid in enumerate(pexels_ids,1):
+    raw=TMP/f"lifestyle_{idx}.mp4"
+    download(f"https://www.pexels.com/download/video/{vid}/",raw)
+    # Center crop to 9:16, add cinematic grade and smooth motion.
+    processed=TMP/f"life_{idx}.mp4"
+    run(["ffmpeg","-y","-i",str(raw),"-t","2.5","-vf",
+         "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+         "eq=contrast=1.06:saturation=1.08:brightness=-0.02,"
+         "fade=t=in:st=0:d=0.18,fade=t=out:st=2.25:d=0.25,setsar=1",
+         "-an","-r",str(FPS),"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(processed)])
+    clips.append(processed)
+
+# Download and prepare the actual product image separately from lifestyle footage.
+download(IMAGE_URL,TMP/"product_source")
+product=Image.open(TMP/"product_source").convert("RGB")
+product.thumbnail((860,1050))
+bg=Image.new("RGB",(W,H),(7,13,29))
+# Fill product reveal with clean premium dark backdrop and soft blue halo.
+halo=Image.new("RGB",(W,H),(7,13,29))
+from PIL import ImageDraw, ImageFilter
+hd=ImageDraw.Draw(halo); hd.ellipse((140,360,940,1160),fill=(13,52,105))
+halo=halo.filter(ImageFilter.GaussianBlur(100)); bg=Image.blend(bg,halo,.7)
+d=ImageDraw.Draw(bg)
+d.text((70,150),"THE SOUND OF",fill=(112,180,255))
+d.text((70,225),"YOUR EVERYDAY",fill="white")
+bg.paste(product,((W-product.width)//2,520))
+d=ImageDraw.Draw(bg)
+d.text((70,1540),TITLE,fill="white")
+bg.save(TMP/"product_reveal.jpg",quality=94)
+run(["ffmpeg","-y","-loop","1","-i",str(TMP/"product_reveal.jpg"),"-t","2.5","-vf",
+     "scale=1188:2112,zoompan=z='min(zoom+0.0007,1.05)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30,format=yuv420p",
+     "-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(TMP/"product.mp4")])
+clips.append(TMP/"product.mp4")
+
+# Branded end card with product code, product remains visible.
+end=Image.new("RGB",(W,H),(7,13,29)); ed=ImageDraw.Draw(end)
+font="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+from PIL import ImageFont
+ed.text((70,180),"GADGET GLOW",font=ImageFont.truetype(font,54),fill=(255,255,255))
+ed.text((70,330),"FIND YOUR",font=ImageFont.truetype(font,50),fill=(112,180,255))
+ed.text((70,400),"NEXT GADGET",font=ImageFont.truetype(font,76),fill="white")
+end_product=product.copy(); end_product.thumbnail((680,640))
+end.paste(end_product,((W-end_product.width)//2,650))
+ed=ImageDraw.Draw(end)
+ed.rounded_rectangle((65,1390,1015,1665),radius=42,fill=(18,105,225))
+ed.text((110,1450),"LINK IN BIO",font=ImageFont.truetype(font,76),fill="white")
+ed.text((112,1560),"Search: "+CODE,font=ImageFont.truetype(font,50),fill="white")
+end.save(TMP/"end.jpg",quality=94)
+run(["ffmpeg","-y","-loop","1","-i",str(TMP/"end.jpg"),"-t","2","-vf",
+     "scale=1188:2112,zoompan=z='min(zoom+0.0005,1.035)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30,format=yuv420p",
+     "-an","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(TMP/"end.mp4")])
+clips.append(TMP/"end.mp4")
+
+with open(TMP/"list.txt","w") as f:
+    for p in clips: f.write(f"file '{p.resolve()}'\n")
+run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(TMP/"list.txt"),"-c","copy",
+     "-movflags","+faststart",str(OUT/"gadget-glow-reel.mp4")])
+print("Created 12-second lifestyle product ad with Pexels stock footage and branded product reveal.")
