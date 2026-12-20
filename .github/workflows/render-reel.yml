@@ -29,7 +29,7 @@ on:
         type: string
 jobs:
   render:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -42,11 +42,11 @@ jobs:
           python -m pip install requests pillow
       - name: Render vertical product ad
         env:
-          PRODUCT_TITLE: ${{ inputs.product_title }}
-          PRODUCT_CODE: ${{ inputs.product_code }}
-          OFFER_TEXT: ${{ inputs.offer_text }}
-          IMAGE_URL: ${{ inputs.image_url }}
-          VOICE_URL: ${{ inputs.voice_url }}
+          PRODUCT_TITLE: ${{ inputs.product_title || 'boAt Airdopes 131' }}
+          PRODUCT_CODE: ${{ inputs.product_code || 'GGTEST001' }}
+          OFFER_TEXT: ${{ inputs.offer_text || '' }}
+          IMAGE_URL: ${{ inputs.image_url || 'https://www.boat-lifestyle.com/cdn/shop/products/c2386af9-4349-432f-8ba5-2b6aa06025c8_600x.png?v=1744005712' }}
+          VOICE_URL: ${{ inputs.voice_url || '' }}
         run: python render_reel.py
       - name: Upload MP4 artifact
         uses: actions/upload-artifact@v4
