@@ -73,7 +73,7 @@ def make_scene(path, mode, product):
         d.text((66,620),"Find this product on Gadget Glow.",font=font(36,False),fill=(210,224,245))
         d.rounded_rectangle((60,950,1020,1240),radius=42,fill=(18,105,225))
         d.text((105,1000),"LINK IN BIO",font=font(72),fill="white")
-        d.text((108,1110),"Search code: "+code,font=font(43),fill="white")
+        d.text((108,1110),"Search: "+code,font=font(43),fill="white")
         d.text((65,1390),"GADGET GLOW",font=font(55),fill="white")
         d.text((68,1470),"Smart finds. Better everyday.",font=font(31,False),fill=(190,211,239))
     canvas.save(path,quality=95)
