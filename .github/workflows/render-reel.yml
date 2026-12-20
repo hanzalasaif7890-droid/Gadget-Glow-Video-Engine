@@ -1,5 +1,7 @@
 name: Render Gadget Glow Reel
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       product_title:
@@ -48,3 +50,16 @@ jobs:
           name: gadget-glow-reel
           path: output/gadget-glow-reel.mp4
           retention-days: 3
+
+  smoke-test:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check renderer syntax
+        run: python -m py_compile render_reel.py
+      - name: Check FFmpeg availability
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version
