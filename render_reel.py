@@ -10,7 +10,10 @@ OUT=Path("output"); OUT.mkdir(exist_ok=True)
 TMP=Path("tmp"); TMP.mkdir(exist_ok=True)
 
 def run(cmd):
-    subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+    result=subprocess.run(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
+    if result.returncode:
+        raise RuntimeError("Command failed: " + " ".join(cmd) + "\\n" + result.stderr[-5000:])
+
 
 def download(url,path):
     r=requests.get(url,headers={"User-Agent":"Mozilla/5.0"},timeout=90,allow_redirects=True)
@@ -103,7 +106,7 @@ clips.append(TMP/"end.mp4")
 
 with open(TMP/"list.txt","w") as f:
     for clip in clips:
-        f.write(f"file '{clip.resolve()}'\\n")
+        f.write(f"file '{clip.resolve()}'\n")
 run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(TMP/"list.txt"),
      "-c","copy","-movflags","+faststart",str(OUT/"gadget-glow-reel.mp4")])
 final=OUT/"gadget-glow-reel.mp4"
