@@ -7,18 +7,21 @@ on:
       product_title:
         description: Product title
         required: true
+        default: boAt Airdopes 131
         type: string
       product_code:
-        description: Gadget Glow product code
+        description: Sample-only code for this test
         required: true
+        default: GGTEST001
         type: string
       offer_text:
         description: Verified offer text (optional)
         required: false
         type: string
       image_url:
-        description: Public product image URL
+        description: Official boAt product image URL for sample render
         required: true
+        default: https://www.boat-lifestyle.com/cdn/shop/products/c2386af9-4349-432f-8ba5-2b6aa06025c8_600x.png?v=1744005712
         type: string
       voice_url:
         description: Public MP3/WAV Hinglish voice-over URL (optional)
