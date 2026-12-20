@@ -1,0 +1,50 @@
+name: Render Gadget Glow Reel
+on:
+  workflow_dispatch:
+    inputs:
+      product_title:
+        description: Product title
+        required: true
+        type: string
+      product_code:
+        description: Gadget Glow product code
+        required: true
+        type: string
+      offer_text:
+        description: Verified offer text (optional)
+        required: false
+        type: string
+      image_url:
+        description: Public product image URL
+        required: true
+        type: string
+      voice_url:
+        description: Public MP3/WAV Hinglish voice-over URL (optional)
+        required: false
+        type: string
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install requests pillow
+      - name: Render vertical product ad
+        env:
+          PRODUCT_TITLE: ${{ inputs.product_title }}
+          PRODUCT_CODE: ${{ inputs.product_code }}
+          OFFER_TEXT: ${{ inputs.offer_text }}
+          IMAGE_URL: ${{ inputs.image_url }}
+          VOICE_URL: ${{ inputs.voice_url }}
+        run: python render_reel.py
+      - name: Upload MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gadget-glow-reel
+          path: output/gadget-glow-reel.mp4
+          retention-days: 3
