@@ -142,6 +142,19 @@ run(["ffmpeg","-y","-i",str(final),"-i",str(music),"-map","0:v:0","-map","1:a:0"
      "-c:v","copy","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",
      str(OUT/"with_audio.mp4")])
 (OUT/"with_audio.mp4").replace(final)
+# Generate a Hindi male AI voice-over (Edge TTS) and mix it above the original music.
+narration=(
+    "Roz ke safar ho ya kaam ka break, apne audio moments ko banao aur bhi khaas. "
+    + TITLE + ". Ab dekho Gadget Glow par. Link bio mein hai. Search karo " + CODE + "."
+)
+voice=TMP/"hindi_voice.mp3"
+run(["python","-m","edge_tts","--voice","hi-IN-MadhurNeural","--rate","+4%",
+     "--text",narration,"--write-media",str(voice)])
+run(["ffmpeg","-y","-i",str(final),"-i",str(music),"-i",str(voice),
+     "-filter_complex","[1:a]volume=0.18[m];[2:a]volume=1.0[v];[v][m]amix=inputs=2:duration=longest:dropout_transition=2,alimiter=limit=0.95[a]",
+     "-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac","-b:a","160k",
+     "-shortest","-movflags","+faststart",str(OUT/"voice_mix.mp4")])
+(OUT/"voice_mix.mp4").replace(final)
 # Verify that the delivered MP4 actually contains an audio stream.
 probe=subprocess.run(["ffprobe","-v","error","-select_streams","a:0","-show_entries",
     "stream=codec_name","-of","default=noprint_wrappers=1",str(final)],
