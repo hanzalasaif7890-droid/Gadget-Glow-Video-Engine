@@ -68,14 +68,16 @@ def make_scene(path, mode, product):
             d.text((65,1490),"A closer look at",font=font(36,False),fill=(190,211,239))
             d.text((65,1540),title,font=font(44),fill="white")
     else:
-        d.text((62,360),"READY TO",font=font(58),fill=(119,184,255))
-        d.text((62,445),"UPGRADE?",font=font(100),fill="white")
-        d.text((66,620),"Find this product on Gadget Glow.",font=font(36,False),fill=(210,224,245))
-        d.rounded_rectangle((60,950,1020,1240),radius=42,fill=(18,105,225))
-        d.text((105,1000),"LINK IN BIO",font=font(72),fill="white")
-        d.text((108,1110),"Search: "+code,font=font(43),fill="white")
-        d.text((65,1390),"GADGET GLOW",font=font(55),fill="white")
-        d.text((68,1470),"Smart finds. Better everyday.",font=font(31,False),fill=(190,211,239))
+        d.text((62,245),"GET YOUR",font=font(52),fill=(119,184,255))
+        for j,line in enumerate(fit_text(d,title,font(70),950)[:2]):
+            d.text((62,315+j*82),line,font=font(70),fill="white")
+        canvas=place_product(canvas,product,(235,560,610,500))
+        d=ImageDraw.Draw(canvas)
+        d.rounded_rectangle((60,1190,1020,1480),radius=42,fill=(18,105,225))
+        d.text((105,1235),"LINK IN BIO",font=font(72),fill="white")
+        d.text((108,1340),"Search: "+code,font=font(48),fill="white")
+        d.text((65,1580),"GADGET GLOW",font=font(55),fill="white")
+        d.text((68,1655),"Smart finds. Better everyday.",font=font(31,False),fill=(190,211,239))
     canvas.save(path,quality=95)
 
 def place_product(canvas, product, rect):
